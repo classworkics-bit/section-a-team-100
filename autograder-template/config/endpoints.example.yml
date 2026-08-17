@@ -1,0 +1,64 @@
+# Copy this file to config/endpoints.yml and fill in YOUR team's real routes.
+# The grader uses this file to translate generic checks ("can you list the resource?")
+# into the actual URLs your team built, so it works no matter what you named things.
+
+# The main resource your API manages, e.g. "tasks", "orders", "posts"
+resource_name: "tasks"
+
+# --- Read endpoints (Week 5) ---
+list:
+  method: GET
+  path: "/tasks"                 # returns a list of resources
+
+get_one:
+  method: GET
+  path: "/tasks/{id}"            # returns a single resource
+  sample_id: "1"                 # an ID that exists in your seed/test data
+  missing_id: "999999"           # an ID that does NOT exist, to test 404 handling
+
+# --- Write endpoints (Week 6) ---
+create:
+  method: POST
+  path: "/tasks"
+  valid_body:
+    title: "Autograder test task"
+  invalid_body:                  # missing a required field, should trigger a 400
+    notes: "this is missing the required title field"
+  required_fields: ["title"]
+
+update:
+  method: PUT
+  path: "/tasks/{id}"
+  sample_id: "1"
+  valid_body:
+    title: "Updated by autograder"
+
+delete:
+  method: DELETE
+  path: "/tasks/{id}"
+  sample_id: "1"
+
+# --- Auth (Week 9) ---
+auth:
+  header_name: "X-API-Key"       # or "Authorization" if using Bearer tokens
+  header_prefix: ""               # e.g. "Bearer " if using Authorization: Bearer <key>
+  valid_key: "test-key-123"       # a real key your API accepts, used only in CI
+  protected_path: "/tasks"        # any endpoint that should require the key
+
+rate_limit:
+  path: "/tasks"
+  requests_to_trigger: 120        # how many rapid requests should trip your limiter
+  expected_status: 429
+
+# --- Monitoring (Week 12) ---
+monitoring:
+  path: "/stats"                  # or "/health" — whichever you built
+  expected_fields: ["total_requests", "error_count"]  # adjust to match your response
+
+# --- Versioning (Week 13) ---
+versioning:
+  v1_path: "/v1/tasks"
+  v2_path: "/v2/tasks"
+  # a field name that should be PRESENT in v2 but ABSENT (or renamed) from v1,
+  # proving the breaking change actually shipped
+  v2_new_or_renamed_field: "createdAt"

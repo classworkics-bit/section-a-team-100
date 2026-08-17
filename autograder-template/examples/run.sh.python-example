@@ -1,0 +1,9 @@
+#!/bin/bash
+# Example run.sh for a Python/Flask (or FastAPI) project.
+# Copy this to the repo root as `run.sh`, adjust to match your app's entry point,
+# and make sure your server listens on port 3000.
+set -e
+pip install -r requirements.txt --break-system-packages
+export FLASK_APP=app.py
+export PORT=3000
+python app.py

@@ -1,0 +1,89 @@
+name: Autograde Weekly Submission
+
+# Students open a PR from a branch named like "week05-submission" -> the workflow
+# extracts the week number from the branch name and runs that week's checks.
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  autograde:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout submission
+        uses: actions/checkout@v4
+
+      - name: Extract week number from branch name
+        id: week
+        run: |
+          BRANCH="${{ github.head_ref }}"
+          WEEK=$(echo "$BRANCH" | grep -oP 'week\K[0-9]+' || echo "")
+          if [ -z "$WEEK" ]; then
+            echo "Branch name must look like 'week05-submission'. Got: $BRANCH"
+            echo "week=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "week=$WEEK" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python (for the grader itself)
+        if: steps.week.outputs.week != '0'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install grader dependencies
+        if: steps.week.outputs.week != '0'
+        run: |
+          pip install -r ${{ github.workspace }}/.grader/requirements.txt
+
+      - name: Start the team's server
+        if: steps.week.outputs.week != '0'
+        run: |
+          chmod +x run.sh
+          nohup bash run.sh > server.log 2>&1 &
+          echo "Waiting for server on port 3000..."
+          for i in $(seq 1 30); do
+            if curl -s http://localhost:3000/ > /dev/null; then
+              echo "Server is up."
+              break
+            fi
+            sleep 2
+          done
+
+      - name: Run week-specific autograder checks
+        if: steps.week.outputs.week != '0'
+        working-directory: ${{ github.workspace }}/.grader/scripts
+        run: |
+          python grade.py \
+            --week ${{ steps.week.outputs.week }} \
+            --base-url http://localhost:3000 \
+            --config ${{ github.workspace }}/config/endpoints.yml \
+            --spec ${{ github.workspace }}/openapi.yaml \
+            --repo-root ${{ github.workspace }}
+
+      - name: Post results as PR comment
+        if: steps.week.outputs.week != '0'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          path: .grader/scripts/results.md
+
+      - name: Upload results.json (for instructor gradebook import)
+        if: steps.week.outputs.week != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-week${{ steps.week.outputs.week }}-${{ github.actor }}
+          path: .grader/scripts/results.json
+
+      - name: Stop server
+        if: always()
+        run: pkill -f "bash run.sh" || true
+
+# SETUP NOTE FOR INSTRUCTOR:
+# This workflow expects the grader's own code (this template's scripts/ and
+# requirements.txt) to live at .grader/ inside each team's repo -- i.e. when you build
+# the template repo (marked as a GitHub "Template repository" -- see README.md, no
+# GitHub Classroom needed), put the grader files under a `.grader/` folder so they
+# don't get mixed up with the student's own project files, and the student's real
+# app stays clean at the repo root (run.sh, openapi.yaml, config/endpoints.yml, and their
+# actual source code). Every team's repo, however it was created, inherits this same
+# .grader/ folder automatically because it's part of the template.
